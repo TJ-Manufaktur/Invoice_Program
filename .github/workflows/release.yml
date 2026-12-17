@@ -19,12 +19,13 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Version lesen
         id: ver
         run: |
-          $v = python -c "import re;print(re.search(r'APP_VERSION\s*=\s*\"([^\"]+)\"', open('app/config.py',encoding='utf-8').read()).group(1))"
+          $v = [regex]::Match((Get-Content app/config.py -Raw), 'APP_VERSION\s*=\s*"([^"]+)"').Groups[1].Value
+          if (-not $v) { throw "APP_VERSION nicht gefunden" }
           "version=$v" >> $env:GITHUB_OUTPUT
           gh release view "v$v" --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT; Write-Host "Release v$v existiert schon - nichts zu tun." }
@@ -32,7 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.ver.outputs.exists == 'false'
         with:
           python-version: "3.12"
