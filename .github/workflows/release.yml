@@ -1,0 +1,93 @@
+# Baut bei jeder neuen Versionsnummer (app/config.py -> APP_VERSION) automatisch:
+#   - TJ-Rechnungen-app.zip   (das Programm, wird vom Installer heruntergeladen)
+#   - TJ-Rechnungen-Setup.exe (Web-Installer, auch für Updates)
+# und veröffentlicht beides als GitHub-Release "v<Version>".
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen
+        id: ver
+        run: |
+          $v = python -c "import re;print(re.search(r'APP_VERSION\s*=\s*\"([^\"]+)\"', open('app/config.py',encoding='utf-8').read()).group(1))"
+          "version=$v" >> $env:GITHUB_OUTPUT
+          gh release view "v$v" --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT; Write-Host "Release v$v existiert schon - nichts zu tun." }
+          else { "exists=false" >> $env:GITHUB_OUTPUT; $global:LASTEXITCODE = 0 }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        if: steps.ver.outputs.exists == 'false'
+        with:
+          python-version: "3.12"
+
+      - name: Abhängigkeiten installieren
+        if: steps.ver.outputs.exists == 'false'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Programm bauen (PyInstaller)
+        if: steps.ver.outputs.exists == 'false'
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name TJ-Rechnungen --icon app\icon.ico `
+            --add-data "app\fonts;fonts" --add-data "app\validation;validation" --add-data "app\icon.ico;." `
+            --collect-all saxonche --collect-all facturx --collect-data iso4217 --collect-data stdnum `
+            --exclude-module pkg_resources --hidden-import keyring.backends.Windows main.py
+
+      - name: Selbsttest der fertigen .exe
+        if: steps.ver.outputs.exists == 'false'
+        run: |
+          $p = Start-Process -FilePath "dist\TJ-Rechnungen\TJ-Rechnungen.exe" -ArgumentList "--selftest" -Wait -PassThru
+          $report = Join-Path $env:TEMP "tj_selftest.txt"
+          Get-Content $report
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path $report -Pattern "BESTANDEN" -Quiet)) { throw "Selbsttest fehlgeschlagen" }
+
+      - name: Programm-ZIP erstellen
+        if: steps.ver.outputs.exists == 'false'
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive -Path "dist\TJ-Rechnungen\*" -DestinationPath "release\TJ-Rechnungen-app.zip" -CompressionLevel Optimal
+          $h = (Get-FileHash "release\TJ-Rechnungen-app.zip" -Algorithm SHA256).Hash.ToLower()
+          "$h  TJ-Rechnungen-app.zip" | Out-File -Encoding ascii -NoNewline "release\TJ-Rechnungen-app.zip.sha256"
+
+      - name: Installer bauen (Inno Setup)
+        if: steps.ver.outputs.exists == 'false'
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DSetupVersion=${{ steps.ver.outputs.version }}" "installer\TJ-Rechnungen-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup fehlgeschlagen" }
+          Copy-Item "dist-installer\TJ-Rechnungen-Setup.exe" "release\"
+          $h = (Get-FileHash "release\TJ-Rechnungen-Setup.exe" -Algorithm SHA256).Hash.ToLower()
+          "$h  TJ-Rechnungen-Setup.exe" | Out-File -Encoding ascii -NoNewline "release\TJ-Rechnungen-Setup.exe.sha256"
+
+      - name: Release veröffentlichen
+        if: steps.ver.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $notes = "TJ-Rechnungen $v`n`nNeu installieren: TJ-Rechnungen-Setup.exe herunterladen und starten.`nBestehende Installationen aktualisieren sich automatisch beim Programmstart."
+          if (Test-Path "CHANGELOG.md") {
+            $section = (Get-Content CHANGELOG.md -Raw) -split "(?m)^## " | Where-Object { $_ -match "^\[?$([regex]::Escape($v))" } | Select-Object -First 1
+            if ($section) { $notes = ($section -replace "^[^\n]*\n", "").Trim() }
+          }
+          gh release create "v$v" release\* --repo $env:GITHUB_REPOSITORY --title "TJ-Rechnungen $v" --notes "$notes"
