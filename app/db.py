@@ -135,6 +135,7 @@ DEFAULT_SETTINGS = {
     "mail_scan_days": 365,
     "auto_scan_minutes": 60,
     "auto_update_check": True,
+    "theme": "system",
     "scan_keywords": ["rechnung", "invoice", "beleg", "quittung", "receipt", "gutschrift", "zahlungsbestätigung", "bestellbestätigung"],
     "categories": ["Filament", "Ersatzteile", "Werkzeug & Maschinen", "Versand & Verpackung",
                    "Software & Abos", "Büro & Telefon", "Privat", "Unsortiert"],

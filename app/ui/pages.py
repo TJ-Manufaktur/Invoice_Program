@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QGridLayout, QHBoxLayout,
                                QLineEdit, QMessageBox, QVBoxLayout, QWidget)
 
 from .. import config, einvoice
-from .common import (FORMAT_DE, STATUS_DE, FormDialog, Worker, ask, button, de_date, de_money, error, fill_table,
+from .common import (FORMAT_DE, STATUS_DE, THEME, muted, FormDialog, Worker, ask, button, de_date, de_money, error, fill_table,
                      h1, info, make_table, open_path, selected_id, selected_ids)
 from .dialogs import ITEM_FIELDS, DocumentEditor, HtmlDialog, edit_customer, send_flow
 
@@ -61,7 +61,7 @@ class DashboardPage(Page):
         self.lay.addWidget(self.tab, 1)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        self.hint.setStyleSheet("color:#8a5a00; background:#fff6e0; padding:8px; border-radius:5px;")
+        self.hint.setObjectName("hint")
         self.lay.addWidget(self.hint)
 
     def refresh(self):
@@ -82,7 +82,7 @@ class DashboardPage(Page):
                 (f"Eingangsbelege {y} (ohne Privat)", f"{exp['c']} · {de_money(exp['s'])}"),
                 ("Unsortierte Belege", str(uns))]
         for lb, (t, v) in zip(self.kpis, vals):
-            lb.setText(f"<span style='color:#667'>{t}</span><br><span style='font-size:20px;font-weight:600'>{v}</span>")
+            lb.setText(f"<span style='color:{THEME["muted"]}'>{t}</span><br><span style='font-size:20px;font-weight:600'>{v}</span>")
         fill_table(self.tab, [(d["id"], [d["number"], d["cname"], (de_money(d["gross"] - d["paid"]), d["gross"] - d["paid"]),
                                          de_date(d["due_date"]), str(d["dunning_level"] or "–")]) for d in over])
         s = db.settings()
@@ -169,8 +169,8 @@ class InvoicesPage(Page):
                                    (de_money(d["gross"]), d["gross"]), (de_money(d["paid"]), d["paid"]),
                                    de_date(d["due_date"]) if d["kind"] == "invoice" else "", status,
                                    FORMAT_DE.get(d["format"], d["format"])]))
-            colors.append("#b00020" if overdue else "#888888" if d["status"] in ("cancelled", "draft") else
-                          "#1b7f3b" if d["status"] == "paid" else None)
+            colors.append("danger" if overdue else "disabled" if d["status"] in ("cancelled", "draft") else
+                          "success" if d["status"] == "paid" else None)
         fill_table(self.tab, rows, colors)
 
     def new(self):
@@ -474,7 +474,7 @@ class DunningPage(Page):
             rows.append((d["id"], [d["number"], d["cname"], (de_money(d["gross"] - d["paid"]), d["gross"] - d["paid"]),
                                    de_date(d["due_date"]), de_date(d["current_due"]),
                                    DUN_TITLES[lvl - 1] if lvl else "–", nxt]))
-            colors.append("#b00020" if d["dunning_due"] else None)
+            colors.append("danger" if d["dunning_due"] else None)
         fill_table(self.tab, rows, colors)
         fill_table(self.hist, [(h["id"], [h["number"], DUN_TITLES[h["level"] - 1], de_date(h["dun_date"]),
                                           de_money(h["fee"]), de_date(h["new_due"]),
@@ -562,7 +562,7 @@ class ReceiptsPage(Page):
                      button("Regel aus Absender anlegen", self.rule_from_sender), "stretch")
         tip = QLabel("Tipp: Dateien hierher ziehen oder in den Ordner „Belege/_Neu“ legen – sie werden automatisch "
                      "einsortiert. Von Hand im Explorer verschobene Belege erkennt das Programm beim Aufräumen.")
-        tip.setStyleSheet("color:#666;")
+        tip.setObjectName("muted")
         tip.setWordWrap(True)
         self.lay.addWidget(tip)
 

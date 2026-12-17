@@ -27,7 +27,7 @@ class SettingsPage(Page):
             if note:
                 lb = QLabel(note)
                 lb.setWordWrap(True)
-                lb.setStyleSheet("color:#555;")
+                lb.setObjectName("muted")
                 v.addWidget(lb)
             f = QFormLayout()
             for key, label, typ, *extra in fields:
@@ -74,12 +74,12 @@ class SettingsPage(Page):
             "Steuernummer oder USt-IdNr.")
         firm.insertWidget(firm.count() - 1, button("Logo auswählen …", self.pick_logo))
 
-        form_tab("Bank & Zahlung", [
+        form_tab("Bank && Zahlung", [
             ("bank_name", "Bank", "text"), ("account_holder", "Kontoinhaber", "text"), ("iban", "IBAN *", "text"),
             ("bic", "BIC", "text"), ("payment_days", "Zahlungsziel (Tage)", "int"),
             ("offer_valid_days", "Angebote gültig (Tage)", "int")])
 
-        form_tab("Nummern & Texte", [
+        form_tab("Nummern && Texte", [
             ("invoice_number_format", "Rechnungsnummer", "text", "RE-{YYYY}-{NNNN}"),
             ("credit_number_format", "Stornonummer", "text"), ("offer_number_format", "Angebotsnummer", "text"),
             ("customer_number_format", "Kundennummer", "text"),
@@ -177,7 +177,21 @@ class SettingsPage(Page):
         row.addWidget(button("Jetzt alle Belege neu einsortieren", main.maintain))
         row.addStretch()
         cv.addLayout(row)
-        self.tabs.addTab(cp, "Kategorien & Regeln")
+        self.tabs.addTab(cp, "Kategorien && Regeln")
+
+        # ---- Darstellung
+        dp2 = QWidget()
+        dv2 = QVBoxLayout(dp2)
+        f4 = QFormLayout()
+        self.theme = QComboBox()
+        for code, text in (("system", "Wie Windows (automatisch)"), ("dark", "Dunkel"), ("light", "Hell")):
+            self.theme.addItem(text, code)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(s.get("theme", "system"))))
+        self.theme.currentIndexChanged.connect(self._theme_changed)
+        f4.addRow("Design", self.theme)
+        dv2.addLayout(f4)
+        dv2.addStretch()
+        self.tabs.addTab(dp2, "Darstellung")
 
         # ---- Updates
         up = QWidget()
@@ -241,6 +255,7 @@ class SettingsPage(Page):
         db.set("mail_scan_days", self.scan_days.value())
         db.set("auto_scan_minutes", self.auto.value())
         db.set("auto_update_check", self.auto_upd.isChecked())
+        db.set("theme", self.theme.currentData())
         db.set("scan_keywords", [k.strip().lower() for k in self.kw.text().split(",") if k.strip()])
         cats = [c.strip() for c in self.cats.text().split(",") if c.strip()]
         if "Unsortiert" not in cats:
@@ -250,6 +265,10 @@ class SettingsPage(Page):
         self.main.restart_timer()
         info(self, "Gespeichert.")
         self.main.refresh_all()
+
+    def _theme_changed(self):
+        self.svc.db.set("theme", self.theme.currentData())
+        self.main.apply_theme()
 
     def pick_logo(self):
         f, _ = QFileDialog.getOpenFileName(self, "Logo wählen", "", "Bilder (*.png *.jpg *.jpeg)")

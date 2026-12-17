@@ -147,7 +147,7 @@ class DocumentEditor(QDialog):
         if self.sb:
             note = QLabel("Kleinunternehmer: Auf dem Beleg steht automatisch „Gemäß § 19 UStG wird keine "
                           "Umsatzsteuer berechnet.“")
-            note.setStyleSheet("color:#666;")
+            note.setObjectName("muted")
             lay.addWidget(note)
 
         btns = QHBoxLayout()

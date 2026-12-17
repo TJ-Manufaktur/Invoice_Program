@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QHBoxLayout, QListWidget, QMainWindow, QMessageBox
 
 from .. import config, mail, updater
 from ..services import Service
-from .common import STYLE, Worker, error, info
+from .common import Worker, apply_theme, error, info
 from .pages import (ArchivePage, CustomersPage, DashboardPage, DunningPage, InvoicesPage, ItemsPage, OffersPage,
                     ReceiptsPage)
 from .settings_page import SettingsPage
@@ -26,7 +26,12 @@ class MainWindow(QMainWindow):
         if ico.exists():
             self.setWindowIcon(QIcon(str(ico)))
         self.resize(1360, 860)
-        self.setStyleSheet(STYLE)
+        self.apply_theme()
+        try:  # Windows-Design (hell/dunkel) live folgen
+            from PySide6.QtGui import QGuiApplication
+            QGuiApplication.styleHints().colorSchemeChanged.connect(lambda *_: self.apply_theme())
+        except Exception:
+            pass
         central = QWidget()
         lay = QHBoxLayout(central)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -59,6 +64,11 @@ class MainWindow(QMainWindow):
         self.upd_worker = None
         if self.svc.db.get("auto_update_check", True):
             QTimer.singleShot(8000, lambda: self.check_update(silent=True))
+
+    def apply_theme(self):
+        apply_theme(self.svc.db.get("theme", "system"))
+        if hasattr(self, "stack"):
+            self.refresh_all()
 
     def _switch(self, row):
         self.stack.setCurrentIndex(row)

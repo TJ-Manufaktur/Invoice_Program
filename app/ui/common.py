@@ -16,20 +16,92 @@ STATUS_DE = {"draft": "Entwurf", "final": "Offen", "sent": "Versendet", "paid": 
              "cancelled": "Storniert", "accepted": "Angenommen", "rejected": "Abgelehnt", "invoiced": "Berechnet"}
 FORMAT_DE = {"zugferd": "ZUGFeRD (PDF+XML)", "xrechnung": "XRechnung (XML)", "pdf": "Nur PDF"}
 
-STYLE = """
-QMainWindow, QDialog { background: #f6f7f9; }
-QListWidget#nav { background: #1f2d3d; color: #dfe6ee; border: none; font-size: 14px; padding-top: 8px; }
-QListWidget#nav::item { padding: 11px 16px; }
-QListWidget#nav::item:selected { background: #1f4e79; color: white; border-left: 4px solid #4da3ff; }
-QLabel#h1 { font-size: 20px; font-weight: 600; color: #1f2d3d; }
-QLabel#kpi { background: white; border: 1px solid #dde2e8; border-radius: 8px; padding: 14px; font-size: 13px; }
-QPushButton { padding: 6px 12px; border: 1px solid #c4ccd6; border-radius: 5px; background: white; }
-QPushButton:hover { background: #eef4fb; }
-QPushButton#primary { background: #1f4e79; color: white; border-color: #1f4e79; }
-QPushButton#primary:hover { background: #2a5f91; }
-QTableWidget { background: white; gridline-color: #eceff3; selection-background-color: #cfe3f7; selection-color: black; }
-QHeaderView::section { background: #eef1f5; padding: 5px; border: none; border-bottom: 1px solid #d5dbe3; font-weight: 600; }
+THEMES = {
+    "light": dict(window="#f6f7f9", base="#ffffff", alt="#f7f9fb", text="#1f2d3d", muted="#5f6b7a",
+                  button="#ffffff", button_hover="#eef4fb", border="#c4ccd6", grid="#eceff3", header="#eef1f5",
+                  sel="#cfe3f7", sel_text="#000000", accent="#1f4e79", accent_hover="#2a5f91", nav="#1f2d3d",
+                  nav_text="#dfe6ee", danger="#b00020", success="#1b7f3b", disabled="#8a929c",
+                  hint_bg="#fff6e0", hint_text="#8a5a00", link="#1f4e79"),
+    "dark": dict(window="#1b1f24", base="#23282f", alt="#292f37", text="#e6e9ee", muted="#a3adb9",
+                 button="#2d343d", button_hover="#38414c", border="#47515d", grid="#323941", header="#2b3139",
+                 sel="#2f5d8a", sel_text="#ffffff", accent="#3a78b5", accent_hover="#4a89c7", nav="#14181d",
+                 nav_text="#cfd6de", danger="#ff6b6b", success="#5fd38d", disabled="#7b8590",
+                 hint_bg="#3a3020", hint_text="#ffd48a", link="#7ab4ff"),
+}
+THEME = dict(THEMES["light"])
+
+
+def build_style(t):
+    return f"""
+QMainWindow, QDialog, QMessageBox, QTabWidget::pane, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {t['window']}; color: {t['text']}; }}
+QWidget {{ color: {t['text']}; }}
+QListWidget#nav {{ outline: none; background: {t['nav']}; color: {t['nav_text']}; border: none; font-size: 14px; padding-top: 8px; }}
+QListWidget#nav::item {{ padding: 11px 16px; }}
+QListWidget#nav::item:selected {{ background: {t['accent']}; color: white; border-left: 4px solid #4da3ff; }}
+QLabel#h1 {{ font-size: 20px; font-weight: 600; color: {t['text']}; }}
+QLabel#muted {{ color: {t['muted']}; }}
+QLabel#hint {{ color: {t['hint_text']}; background: {t['hint_bg']}; padding: 8px; border-radius: 5px; }}
+QLabel#kpi {{ background: {t['base']}; border: 1px solid {t['border']}; border-radius: 8px; padding: 14px; font-size: 13px; }}
+QPushButton {{ padding: 6px 12px; border: 1px solid {t['border']}; border-radius: 5px; background: {t['button']}; color: {t['text']}; }}
+QPushButton:hover {{ background: {t['button_hover']}; }}
+QPushButton:disabled {{ color: {t['disabled']}; }}
+QPushButton#primary {{ background: {t['accent']}; color: white; border-color: {t['accent']}; }}
+QPushButton#primary:hover {{ background: {t['accent_hover']}; }}
+QLineEdit, QPlainTextEdit, QTextEdit, QTextBrowser, QListWidget {{
+    background: {t['base']}; color: {t['text']}; border: 1px solid {t['border']}; border-radius: 4px; padding: 3px;
+    selection-background-color: {t['sel']}; selection-color: {t['sel_text']}; }}
+QComboBox QAbstractItemView, QCalendarWidget QAbstractItemView {{ background: {t['base']}; color: {t['text']}; selection-background-color: {t['sel']}; selection-color: {t['sel_text']}; }}
+QTableWidget {{ background: {t['base']}; alternate-background-color: {t['alt']}; color: {t['text']}; gridline-color: {t['grid']};
+    selection-background-color: {t['sel']}; selection-color: {t['sel_text']}; border: 1px solid {t['border']}; }}
+QHeaderView::section {{ background: {t['header']}; color: {t['text']}; padding: 5px; border: none; border-bottom: 1px solid {t['border']}; font-weight: 600; }}
+QTableCornerButton::section {{ background: {t['header']}; border: none; }}
+QTabBar::tab {{ background: {t['header']}; color: {t['text']}; padding: 7px 14px; border: 1px solid {t['border']}; border-bottom: none;
+    border-top-left-radius: 5px; border-top-right-radius: 5px; margin-right: 2px; }}
+QTabBar::tab:selected {{ background: {t['base']}; font-weight: 600; }}
+QTabWidget::pane {{ border: 1px solid {t['border']}; }}
+QCheckBox {{ color: {t['text']}; }}
+QToolTip {{ background: {t['base']}; color: {t['text']}; border: 1px solid {t['border']}; }}
+QStatusBar {{ background: {t['window']}; color: {t['muted']}; }}
 """
+
+
+def system_is_dark() -> bool:
+    try:
+        from PySide6.QtGui import QGuiApplication
+        return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+    except Exception:
+        return False
+
+
+def apply_theme(mode: str = "system"):
+    """mode: system | light | dark – setzt Palette und Stylesheet für die ganze Anwendung (auch Dialoge)."""
+    from PySide6.QtGui import QPalette
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    name = ("dark" if system_is_dark() else "light") if mode == "system" else mode
+    t = THEMES.get(name, THEMES["light"])
+    THEME.clear()
+    THEME.update(t, name=name)
+    pal = QPalette()
+    roles = {QPalette.Window: t["window"], QPalette.WindowText: t["text"], QPalette.Base: t["base"],
+             QPalette.AlternateBase: t["alt"], QPalette.Text: t["text"], QPalette.Button: t["button"],
+             QPalette.ButtonText: t["text"], QPalette.Highlight: t["sel"], QPalette.HighlightedText: t["sel_text"],
+             QPalette.ToolTipBase: t["base"], QPalette.ToolTipText: t["text"], QPalette.PlaceholderText: t["muted"],
+             QPalette.Link: t["link"], QPalette.BrightText: "#ffffff"}
+    for role, col in roles.items():
+        pal.setColor(role, QColor(col))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        pal.setColor(QPalette.Disabled, role, QColor(t["disabled"]))
+    app.setPalette(pal)
+    app.setStyleSheet(build_style(t))
+    return name
+
+
+def muted(text="", wrap=True):
+    lb = QLabel(text)
+    lb.setObjectName("muted")
+    lb.setWordWrap(wrap)
+    return lb
 
 
 def h1(text):
@@ -98,7 +170,7 @@ def fill_table(t, rows, colors=None):
             it = NumItem(val[0], val[1]) if isinstance(val, tuple) else QTableWidgetItem("" if val is None else str(val))
             it.setData(Qt.UserRole, rid)
             if colors and colors[r]:
-                it.setForeground(QColor(colors[r]))
+                it.setForeground(QColor(THEME.get(colors[r], colors[r])))
             t.setItem(r, c, it)
     t.setSortingEnabled(True)
 
@@ -162,9 +234,7 @@ class FormDialog(QDialog):
         values = values or {}
         lay = QVBoxLayout(self)
         if hint:
-            lb = QLabel(hint)
-            lb.setWordWrap(True)
-            lb.setStyleSheet("color:#555;")
+            lb = muted(hint)
             lay.addWidget(lb)
         form = QFormLayout()
         self.w = {}
