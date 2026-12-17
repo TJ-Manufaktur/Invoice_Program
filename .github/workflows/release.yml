@@ -92,3 +92,36 @@ jobs:
             if ($section) { $notes = ($section -replace "^[^\n]*\n", "").Trim() }
           }
           gh release create "v$v" release\* --repo $env:GITHUB_REPOSITORY --title "TJ-Rechnungen $v" --notes "$notes"
+
+  # Prüft das veröffentlichte Release so, wie ein Nutzer es bekommt:
+  # Installer von GitHub laden, still installieren, installierte .exe testen, Update-Erkennung testen.
+  installer-test:
+    needs: build
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - name: Installer von GitHub laden und still installieren
+        run: |
+          $url = "https://github.com/${{ github.repository }}/releases/latest/download/TJ-Rechnungen-Setup.exe"
+          Invoke-WebRequest $url -OutFile "$env:TEMP\setup.exe"
+          $p = Start-Process "$env:TEMP\setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:TEMP\setup.log" -Wait -PassThru
+          Get-Content "$env:TEMP\setup.log" -Tail 25
+          $exe = "$env:LOCALAPPDATA\Programs\TJ-Rechnungen\TJ-Rechnungen.exe"
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "Installation fehlgeschlagen (Code $($p.ExitCode))" }
+          Get-Process TJ-Rechnungen -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Installierte Version testen
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\TJ-Rechnungen\TJ-Rechnungen.exe"
+          $p = Start-Process $exe -ArgumentList "--selftest" -Wait -PassThru
+          Get-Content "$env:TEMP\tj_selftest.txt"
+          if ($p.ExitCode -ne 0) { throw "Selbsttest der installierten Version fehlgeschlagen" }
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Update-Erkennung testen
+        run: |
+          python -c "import app.config as c, app.updater as u; c.APP_VERSION='0.0.1'; r=u.check(); print(r['latest'], r['available'], r['setup_url']); assert r['available'] and r['setup_url']; c.APP_VERSION=r['latest']; assert not u.check()['available']; print('Update-Erkennung ok')"
+          python -c "import app.config as c, app.updater as u; c.APP_VERSION='0.0.1'; p=u.download_setup(u.check()); print('Download + Prüfsumme ok:', p)"
