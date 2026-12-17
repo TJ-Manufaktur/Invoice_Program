@@ -107,7 +107,9 @@ jobs:
         run: |
           $url = "https://github.com/${{ github.repository }}/releases/latest/download/TJ-Rechnungen-Setup.exe"
           Invoke-WebRequest $url -OutFile "$env:TEMP\setup.exe"
-          $p = Start-Process "$env:TEMP\setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:TEMP\setup.log" -Wait -PassThru
+          # Nur auf den Installer warten (nicht auf das danach gestartete Programm)
+          $p = Start-Process "$env:TEMP\setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/LOG=$env:TEMP\setup.log" -PassThru
+          if (-not $p.WaitForExit(600000)) { throw "Installer hängt" }
           Get-Content "$env:TEMP\setup.log" -Tail 25
           $exe = "$env:LOCALAPPDATA\Programs\TJ-Rechnungen\TJ-Rechnungen.exe"
           if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "Installation fehlgeschlagen (Code $($p.ExitCode))" }
@@ -115,7 +117,8 @@ jobs:
       - name: Installierte Version testen
         run: |
           $exe = "$env:LOCALAPPDATA\Programs\TJ-Rechnungen\TJ-Rechnungen.exe"
-          $p = Start-Process $exe -ArgumentList "--selftest" -Wait -PassThru
+          $p = Start-Process $exe -ArgumentList "--selftest" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "Selbsttest hängt" }
           Get-Content "$env:TEMP\tj_selftest.txt"
           if ($p.ExitCode -ne 0) { throw "Selbsttest der installierten Version fehlgeschlagen" }
       - uses: actions/setup-python@v6
