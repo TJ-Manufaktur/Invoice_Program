@@ -1,4 +1,4 @@
-; TJ-Rechnungen – Web-Installer
+﻿; TJ-Rechnungen – Web-Installer
 ; Lädt die jeweils neueste Programmversion aus den GitHub-Releases herunter,
 ; prüft die SHA-256-Prüfsumme und installiert sie. Wird auch vom Programm für Updates genutzt.
 
@@ -118,8 +118,7 @@ begin
         if DownloadPage.AbortedByUser then
           Log('Download abgebrochen.')
         else
-          SuppressibleMsgBox('Download fehlgeschlagen:' #13#10 + GetExceptionMessage +
-            #13#10#13#10 'Bitte Internetverbindung prüfen.', mbCriticalError, MB_OK, IDOK);
+          SuppressibleMsgBox('Download fehlgeschlagen:' + #13#10 + GetExceptionMessage + #13#10 + #13#10 + 'Bitte Internetverbindung prüfen.', mbCriticalError, MB_OK, IDOK);
         Result := False;
       end;
     finally
